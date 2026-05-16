@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>
+        Admin Monitoring Panel
+    </title>
+
+    <!-- CHART -->
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- WEBSOCKET -->
+
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/stompjs/lib/stomp.min.js"></script>
+
+    <style>
+
+        *{
+            margin:0;
+            padding:0;
+            box-sizing:border-box;
+            font-family:Arial,sans-serif;
+        }
+
+        body{
+
+            background:
+                    linear-gradient(
+                            135deg,
+                            #071739,
+                            #0b1437
+                    );
+
+            color:white;
+
+            padding:40px;
+        }
+
+        h1{
+
+            text-align:center;
+
+            margin-bottom:30px;
+
+            font-size:45px;
+        }
+
+        /* NOTIFICATION */
+
+        #notificationBox{
+
+            display:none;
+
+            padding:20px;
+
+            margin-bottom:20px;
+
+            border-radius:10px;
+
+            text-align:center;
+
+            font-size:22px;
+
+            font-weight:bold;
+        }
+
+        .card{
+
+            background:#1b2a49;
+
+            padding:30px;
+
+            border-radius:20px;
+
+            margin-bottom:30px;
+
+            overflow-x:auto;
+        }
+
+        table{
+
+            width:100%;
+
+            border-collapse:collapse;
+
+            margin-top:20px;
+        }
+
+        table th,
+        table td{
+
+            border:1px solid gray;
+
+            padding:15px;
+
+            text-align:center;
+        }
+
+        table th{
+
+            background:#16213e;
+        }
+
+        .fraud{
+
+            color:red;
+
+            font-weight:bold;
+        }
+
+        .safe{
+
+            color:lime;
+
+            font-weight:bold;
+        }
+
+        .chart-container{
+
+            width:300px;
+
+            height:300px;
+
+            margin:auto;
+        }
+
+        button{
+
+            padding:12px 20px;
+
+            border:none;
+
+            border-radius:10px;
+
+            background:#2563eb;
+
+            color:white;
+
+            cursor:pointer;
+
+            margin-bottom:20px;
+        }
+
+        .logout-btn{
+
+            background:#dc2626;
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+<h1>
+    Admin Monitoring Panel
+</h1>
+
+<!-- LIVE NOTIFICATIONS -->
+
+<div id="notificationBox">
+
+</div>
+
+<button onclick="goDashboard()">
+    Back To Dashboard
+</button>
+
+<button class="logout-btn"
+        onclick="logout()">
+
+    Logout
+
+</button>
+
+<!-- ANALYTICS -->
+
+<div class="card">
+
+    <h2>
+        Fraud Analytics
+    </h2>
+
+    <div class="chart-container">
+
+        <canvas id="adminChart">
+
+        </canvas>
+
+    </div>
+
+</div>
+
+<!-- TRANSACTIONS -->
+
+<div class="card">
+
+    <h2>
+        All Transactions
+    </h2>
+
+    <table>
+
+        <thead>
+
+        <tr>
+
+            <th>ID</th>
+
+            <th>Sender</th>
+
+            <th>Receiver</th>
+
+            <th>Amount</th>
+
+            <th>Location</th>
+
+            <th>Status</th>
+
+            <th>Account Status</th>
+
+        </tr>
+
+        </thead>
+
+        <tbody id="adminTable">
+
+        </tbody>
+
+    </table>
+
+</div>
+
+<!-- AUDIT LOGS -->
+
+<div class="card">
+
+    <h2>
+        Admin Activity Logs
+    </h2>
+
+    <table>
+
+        <thead>
+
+        <tr>
+
+            <th>ID</th>
+
+            <th>Username</th>
+
+            <th>Action</th>
+
+            <th>Time</th>
+
+        </tr>
+
+        </thead>
+
+        <tbody id="logTable">
+
+        </tbody>
+
+    </table>
+
+</div>
+
+<!-- TIMELINE -->
+
+<div class="card">
+
+    <h2>
+        Transaction Timeline
+    </h2>
+
+    <table>
+
+        <thead>
+
+        <tr>
+
+            <th>ID</th>
+
+            <th>Sender</th>
+
+            <th>Event</th>
+
+            <th>Time</th>
+
+        </tr>
+
+        </thead>
+
+        <tbody id="timelineTable">
+
+        </tbody>
+
+    </table>
+
+</div>
+
+<script>
+
+    let stompClient = null;
+
+    // LOAD TRANSACTIONS
+
+    async function loadAdminData(){
+
+        const response = await fetch(
+
+            'http://localhost:8081/transactions'
+        );
+
+        const data =
+            await response.json();
+
+        let rows = '';
+
+        let fraud = 0;
+        let safe = 0;
+
+        data.forEach(t => {
+
+            if(t.status === 'FRAUD'){
+
+                fraud++;
+
+            }else{
+
+                safe++;
+            }
+
+            rows += `
+
+            <tr>
+
+                <td>${t.id}</td>
+
+                <td>${t.sender}</td>
+
+                <td>${t.receiver}</td>
+
+                <td>₹ ${t.amount}</td>
+
+                <td>${t.location}</td>
+
+                <td class="${
+                    t.status === 'FRAUD'
+                    ? 'fraud'
+                    : 'safe'
+                }">
+
+                    ${t.status}
+
+                </td>
+
+                <td class="${
+                    t.accountStatus === 'FROZEN'
+                    ? 'fraud'
+                    : 'safe'
+                }">
+
+                    ${t.accountStatus}
+
+                </td>
+
+            </tr>
+            `;
+        });
+
+        document.getElementById(
+            'adminTable'
+        ).innerHTML = rows;
+
+        loadChart(
+            safe,
+            fraud
+        );
+    }
+
+    // CHART
+
+    function loadChart(safe, fraud){
+
+        new Chart(
+
+            document.getElementById(
+                'adminChart'
+            ),
+
+            {
+
+                type:'doughnut',
+
+                data:{
+
+                    labels:[
+                        'SAFE',
+                        'FRAUD'
+                    ],
+
+                    datasets:[{
+
+                        data:[
+                            safe,
+                            fraud
+                        ],
+
+                        backgroundColor:[
+                            'green',
+                            'red'
+                        ]
+                    }]
+                }
+            }
+        );
+    }
+
+    // AUDIT LOGS
+
+    async function loadAuditLogs(){
+
+        const response = await fetch(
+            'http://localhost:8081/audit'
+        );
+
+        const data =
+            await response.json();
+
+        let rows = '';
+
+        data.forEach(log => {
+
+            rows += `
+
+            <tr>
+
+                <td>${log.id}</td>
+
+                <td>${log.username}</td>
+
+                <td>${log.action}</td>
+
+                <td>${log.time}</td>
+
+            </tr>
+            `;
+        });
+
+        document.getElementById(
+            'logTable'
+        ).innerHTML = rows;
+    }
+
+    // TIMELINE
+
+    async function loadTimeline(){
+
+        const response = await fetch(
+            'http://localhost:8081/timeline'
+        );
+
+        const data =
+            await response.json();
+
+        let rows = '';
+
+        data.forEach(item => {
+
+            rows += `
+
+            <tr>
+
+                <td>${item.id}</td>
+
+                <td>${item.sender}</td>
+
+                <td>${item.event}</td>
+
+                <td>${item.time}</td>
+
+            </tr>
+            `;
+        });
+
+        document.getElementById(
+            'timelineTable'
+        ).innerHTML = rows;
+    }
+
+    // WEBSOCKET
+
+    function connectWebSocket(){
+
+        const socket = new SockJS(
+            '/ws'
+        );
+
+        stompClient =
+            Stomp.over(socket);
+
+        stompClient.connect(
+
+            {},
+
+            function(){
+
+                stompClient.subscribe(
+
+                    '/topic/admin-notifications',
+
+                    function(message){
+
+                        const transaction =
+
+                            JSON.parse(
+                                message.body
+                            );
+
+                        // RELOAD DATA
+
+                        loadAdminData();
+
+                        loadAuditLogs();
+
+                        loadTimeline();
+
+                        // SHOW NOTIFICATION
+
+                        showNotification(
+                            transaction
+                        );
+                    }
+                );
+            }
+        );
+    }
+
+    // SHOW NOTIFICATION
+
+    function showNotification(transaction){
+
+        const box =
+
+            document.getElementById(
+                'notificationBox'
+            );
+
+        box.style.display =
+            'block';
+
+        if(transaction.status === 'FRAUD'){
+
+            box.innerHTML =
+
+                '⚠ FRAUD DETECTED<br><br>' +
+
+                'Sender : ' +
+
+                transaction.sender +
+
+                '<br>' +
+
+                'Amount : ₹ ' +
+
+                transaction.amount +
+
+                '<br><br>' +
+
+                'ACCOUNT FROZEN';
+
+            box.style.background =
+                'red';
+
+        }else{
+
+            box.innerHTML =
+
+                '✅ SAFE TRANSACTION<br><br>' +
+
+                'Sender : ' +
+
+                transaction.sender +
+
+                '<br>' +
+
+                'Amount : ₹ ' +
+
+                transaction.amount;
+
+            box.style.background =
+                'green';
+        }
+
+        setTimeout(() => {
+
+            box.style.display =
+                'none';
+
+        }, 5000);
+    }
+
+    // NAVIGATION
+
+    function goDashboard(){
+
+        window.location.href =
+            '/dashboard';
+    }
+
+    function logout(){
+
+        alert(
+            'Logged Out Successfully'
+        );
+
+        window.location.href = '/';
+    }
+
+    // INITIAL LOAD
+
+    loadAdminData();
+
+    loadAuditLogs();
+
+    loadTimeline();
+
+    connectWebSocket();
+
+</script>
+
+</body>
+</html>

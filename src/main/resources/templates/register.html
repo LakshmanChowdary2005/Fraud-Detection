@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+background:#16a34a;
+color:white;
+border:none;
+border-radius:8px;
+cursor:pointer;
+}
+</style>
+</head>
+<body>
+
+<div class="box">
+
+    <h1>Create Account</h1>
+
+    <input type="text" id="username" placeholder="Username">
+
+    <input type="password" id="password" placeholder="Password">
+
+    <select id="role">
+        <option>ADMIN</option>
+        <option>ANALYST</option>
+    </select>
+
+    <button onclick="register()">Register</button>
+
+</div>
+
+<script>
+
+    async function register(){
+
+        const username =
+            document.getElementById("username").value;
+
+        const password =
+            document.getElementById("password").value;
+
+        const role =
+            document.getElementById("role").value;
+
+        const response = await fetch('/api/auth/register',{
+
+            method:'POST',
+
+            headers:{
+                'Content-Type':'application/json'
+            },
+
+            body:JSON.stringify({
+                username,
+                password,
+                role
+            })
+        });
+
+        const data = await response.text();
+
+        alert(data);
+
+        window.location.href='/';
+    }
+
+</script>
+
+</body>
+</html>

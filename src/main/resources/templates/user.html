@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>
+        User Transaction Records
+    </title>
+
+    <style>
+
+        *{
+            margin:0;
+            padding:0;
+            box-sizing:border-box;
+            font-family:Arial,sans-serif;
+        }
+
+        body{
+
+            background:
+                    linear-gradient(
+                            135deg,
+                            #071739,
+                            #0b1437
+                    );
+
+            color:white;
+
+            min-height:100vh;
+
+            padding:30px;
+        }
+
+        /* NAVBAR */
+
+        .navbar{
+
+            display:flex;
+
+            justify-content:flex-end;
+
+            margin-bottom:40px;
+        }
+
+        /* LOGOUT BUTTON */
+
+        .logout-btn{
+
+            padding:12px 25px;
+
+            border:none;
+
+            border-radius:10px;
+
+            background:#dc2626;
+
+            color:white;
+
+            font-size:16px;
+
+            cursor:pointer;
+
+            transition:0.3s;
+        }
+
+        .logout-btn:hover{
+
+            transform:scale(1.05);
+        }
+
+        /* HEADING */
+
+        h1{
+
+            text-align:center;
+
+            margin-bottom:50px;
+
+            font-size:42px;
+        }
+
+        /* CARD */
+
+        .card{
+
+            background:#1b2a49;
+
+            padding:30px;
+
+            border-radius:20px;
+
+            overflow-x:auto;
+        }
+
+        /* TABLE */
+
+        table{
+
+            width:100%;
+
+            border-collapse:collapse;
+
+            min-width:1200px;
+        }
+
+        table th,
+        table td{
+
+            border:1px solid gray;
+
+            padding:18px;
+
+            text-align:center;
+
+            font-size:18px;
+        }
+
+        table th{
+
+            background:#16213e;
+        }
+
+        /* STATUS */
+
+        .safe{
+
+            color:lime;
+
+            font-weight:bold;
+        }
+
+        .fraud{
+
+            color:red;
+
+            font-weight:bold;
+        }
+
+        /* MOBILE RESPONSIVE */
+
+        @media(max-width:768px){
+
+            body{
+
+                padding:15px;
+            }
+
+            h1{
+
+                font-size:28px;
+            }
+
+            table{
+
+                font-size:12px;
+            }
+
+            table th,
+            table td{
+
+                padding:10px;
+            }
+
+            .logout-btn{
+
+                width:100%;
+            }
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+<!-- NAVBAR -->
+
+<div class="navbar">
+
+    <button class="logout-btn"
+            onclick="logout()">
+
+        Logout
+
+    </button>
+
+</div>
+
+<!-- TITLE -->
+
+<h1>
+    User Transaction Records
+</h1>
+
+<!-- TABLE CARD -->
+
+<div class="card">
+
+    <table>
+
+        <thead>
+
+        <tr>
+
+            <th>ID</th>
+
+            <th>Sender</th>
+
+            <th>Receiver</th>
+
+            <th>Amount</th>
+
+            <th>Location</th>
+
+            <th>Status</th>
+
+        </tr>
+
+        </thead>
+
+        <tbody id="tableBody">
+
+        </tbody>
+
+    </table>
+
+</div>
+
+<script>
+
+    // =========================================
+    // LOAD TRANSACTIONS
+    // =========================================
+
+    async function loadTransactions(){
+
+        try{
+
+            const response = await fetch(
+
+                'http://localhost:8081/transactions'
+
+            );
+
+            const data =
+                await response.json();
+
+            let rows = '';
+
+            data.forEach(t => {
+
+                rows += `
+
+                <tr>
+
+                    <td>${t.id}</td>
+
+                    <td>${t.sender}</td>
+
+                    <td>${t.receiver}</td>
+
+                    <td>₹ ${t.amount}</td>
+
+                    <td>${t.location}</td>
+
+                    <td class="${
+                        t.status === 'FRAUD'
+                        ? 'fraud'
+                        : 'safe'
+                    }">
+
+                        ${t.status}
+
+                    </td>
+
+                </tr>
+                `;
+            });
+
+            document.getElementById(
+                'tableBody'
+            ).innerHTML = rows;
+
+        }catch(error){
+
+            console.error(error);
+
+            alert(
+                'Failed To Load Transactions'
+            );
+        }
+    }
+
+    // =========================================
+    // LOGOUT
+    // =========================================
+
+    function logout(){
+
+        alert(
+            'Logged Out Successfully'
+        );
+
+        window.location.href = '/';
+    }
+
+    // =========================================
+    // INITIAL LOAD
+    // =========================================
+
+    loadTransactions();
+
+</script>
+
+</body>
+
+</html>
